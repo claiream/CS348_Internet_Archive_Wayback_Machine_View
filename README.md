@@ -35,4 +35,4 @@ Then open http://127.0.0.1:5000 in your browser.
 ## Demo
 Link for GCP version in pdf submitted in BrightSpace.
 ## AI Usage
-Claude for debugging and ui help.
+Claude for initial project setup, debugging and ui help.
