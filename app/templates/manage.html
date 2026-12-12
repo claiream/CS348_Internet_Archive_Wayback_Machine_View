@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Manage Works</title>
+</head>
+<body>
+
+<h1>Add / Edit / Delete Works</h1>
+<p><a href="/">Home</a> | <a href="/works">Browse &amp; Filter</a></p>
+
+<h2 id="form-title">Add a work</h2>
+<form id="work-form">
+  <input type="hidden" id="work-id">
+
+  <p>Title: <input id="title" required></p>
+
+  <p>Author:
+    <select id="author" required></select>
+    <input id="new-author" placeholder="New author name">
+    <button type="button" id="add-author">Add author</button>
+  </p>
+
+  <p>Status:
+    <select id="status">
+      <option>In Progress</option>
+      <option>Complete</option>
+    </select>
+  </p>
+
+  <p>Kudos: <input id="kudos" type="number" min="0"></p>
+  <p>AO3 work ID: <input id="ao3_work_id" type="number"></p>
+  <p>Wayback URL: <input id="wayback_url" size="60"></p>
+  <p>Edit date: <input id="edit_date" type="date"></p>
+  <p>Summary:<br><textarea id="summary" rows="3" cols="60"></textarea></p>
+
+  <p>Tags:</p>
+    <div id="tag-boxes"></div>
+    <input id="new-tag" placeholder="New tag name">
+    <button type="button" id="add-tag">Add tag</button>
+
+  <p>
+    <button type="submit">Save</button>
+    <button type="button" id="cancel">Cancel edit</button>
+  </p>
+  <p id="message"></p>
+</form>
+
+<h2>Existing works</h2>
+<table border="1" cellpadding="4">
+  <thead>
+    <tr><th>Title</th><th>Author</th><th>Status</th><th>Kudos</th>
+        <th>Last edited</th><th>Tags</th><th></th></tr>
+  </thead>
+  <tbody id="works-body"></tbody>
+</table>
+
+<script>
+  const $ = id => document.getElementById(id);
+
+  // ---- build drop-down and checkboxes from the database ----
+  async function loadLookups() {
+    const authors = await (await fetch('/api/authors')).json();
+    $('author').innerHTML = '';
+    authors.forEach(a => {
+      const o = document.createElement('option');
+      o.value = a.author_id;
+      o.textContent = a.name;
+      $('author').appendChild(o);
+    });
+
+    const tags = await (await fetch('/api/tags')).json();
+    $('tag-boxes').innerHTML = '';
+    tags.forEach(t => {
+      const label = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'tag-cb';
+      cb.value = t.tag_id;
+      label.appendChild(cb);
+      label.appendChild(document.createTextNode(' ' + t.name + '  '));
+      $('tag-boxes').appendChild(label);
+    });
+  }
+
+    // ---- add a new author or tag ----
+  async function addLookup(url, inputId) {
+    const name = $(inputId).value.trim();
+    if (!name) return;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({name}),
+    });
+    const data = await res.json();
+    $('message').textContent = res.ok ? 'Added.' : (data.error || 'Error');
+    if (res.ok) { $(inputId).value = ''; loadLookups(); }
+  }
+  $('add-author').onclick = () => addLookup('/api/authors', 'new-author');
+  $('add-tag').onclick = () => addLookup('/api/tags', 'new-tag');
+
+  // ---- list works ----
+  async function loadWorks() {
+    const works = await (await fetch('/api/works')).json();
+    const body = $('works-body');
+    body.innerHTML = '';
+    works.forEach(w => {
+      const tr = document.createElement('tr');
+      [w.title, w.author_name, w.status, w.kudos ?? '',
+       w.edit_date ?? '', w.tags.join(', ')].forEach(v => {
+        const td = document.createElement('td');
+        td.textContent = v;
+        tr.appendChild(td);
+      });
+      const td = document.createElement('td');
+      const edit = document.createElement('button');
+      edit.textContent = 'Edit';
+      edit.onclick = () => startEdit(w);
+      const del = document.createElement('button');
+      del.textContent = 'Delete';
+      del.onclick = () => deleteWork(w.work_id);
+      td.append(edit, ' ', del);
+      tr.appendChild(td);
+      body.appendChild(tr);
+    });
+  }
+
+  // ---- edit / reset form ----
+  async function startEdit(w) {
+    $('form-title').textContent = 'Edit work #' + w.work_id;
+    $('work-id').value = w.work_id;
+    $('title').value = w.title;
+    $('author').value = w.author_id;
+    $('status').value = w.status;
+    $('kudos').value = w.kudos ?? '';
+    $('ao3_work_id').value = w.ao3_work_id ?? '';
+    $('wayback_url').value = w.wayback_url ?? '';
+    $('edit_date').value = w.edit_date ?? '';
+    $('summary').value = w.summary ?? '';
+    document.querySelectorAll('.tag-cb').forEach(cb => {
+      cb.checked = w.tags.includes(cb.parentElement.textContent.trim());
+    });
+    window.scrollTo(0, 0);
+  }
+
+  function resetForm() {
+    $('work-form').reset();
+    $('work-id').value = '';
+    $('form-title').textContent = 'Add a work';
+  }
+  $('cancel').onclick = resetForm;
+
+  // ---- create / update ----
+  $('work-form').onsubmit = async e => {
+    e.preventDefault();
+    const id = $('work-id').value;
+    const payload = {
+      title: $('title').value,
+      author_id: parseInt($('author').value),
+      status: $('status').value,
+      kudos: $('kudos').value,
+      ao3_work_id: $('ao3_work_id').value,
+      wayback_url: $('wayback_url').value,
+      edit_date: $('edit_date').value,
+      summary: $('summary').value,
+      tag_ids: [...document.querySelectorAll('.tag-cb:checked')]
+                 .map(cb => parseInt(cb.value)),
+    };
+    const res = await fetch(id ? '/api/works/' + id : '/api/works', {
+      method: id ? 'PUT' : 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    $('message').textContent = res.ok ? 'Saved.' : (data.error || 'Error');
+    if (res.ok) { resetForm(); loadWorks(); }
+  };
+
+  // ---- delete ----
+  async function deleteWork(id) {
+    if (!confirm('Delete work #' + id + '?')) return;
+    const res = await fetch('/api/works/' + id, {method: 'DELETE'});
+    $('message').textContent = res.ok ? 'Deleted.' : 'Delete failed.';
+    loadWorks();
+  }
+
+  loadLookups().then(loadWorks);
+</script>
+
+</body>
+</html>

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>AO3 Wayback Catalog</title>
+</head>
+<body>
+ 
+<h1>AO3 Wayback Catalog</h1>
+<p>Total archived works: <span id="total">...</span></p>
+<p>Complete: <span id="complete">...</span> | In progress: <span id="in-progress">...</span></p>
+
+<p><a href="/works">Browse &amp; Filter Works</a></p>
+<p><a href="/manage">Add / Edit / Delete Works</a></p>
+
+<script>
+  fetch('/api/works')
+    .then(r => r.json())
+    .then(works => {
+      document.getElementById('total').textContent = works.length;
+      document.getElementById('complete').textContent =
+        works.filter(w => w.status === 'Complete').length;
+      document.getElementById('in-progress').textContent =
+        works.filter(w => w.status === 'In Progress').length;
+    });
+</script>
+
+</body>
+</html>

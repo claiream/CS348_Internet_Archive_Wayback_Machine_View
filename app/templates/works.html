@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Browse Works</title>
+</head>
+<body>
+
+<h1>Browse &amp; Filter Works</h1>
+<p><a href="/">Home</a> | <a href="/manage">Add / Edit / Delete</a></p>
+
+<form id="filter-form">
+  <p>Author:
+    <select id="author_id"><option value="">Any</option></select>
+  </p>
+
+  <p>Tag:
+    <select id="tag_id"><option value="">Any</option></select>
+  </p>
+
+  <p>Status:
+    <select id="status">
+      <option value="">Any</option>
+      <option>Complete</option>
+      <option>In Progress</option>
+    </select>
+  </p>
+
+  <p>Kudos from: <input id="kudos_min" type="number" min="0">
+     to: <input id="kudos_max" type="number" min="0"></p>
+
+  <p>Edited from: <input id="date_from" type="date">
+     to: <input id="date_to" type="date"></p>
+
+  <p>
+    <button type="submit">Run report</button>
+    <button type="button" id="reset">Reset filters</button>
+  </p>
+</form>
+
+<p id="error" style="color:red"></p>
+
+<h2>Statistics</h2>
+<ul>
+  <li>Matching works: <span id="stat-total">-</span></li>
+  <li>Average kudos: <span id="stat-avg">-</span></li>
+  <li>By status: <span id="stat-status">-</span></li>
+</ul>
+
+<h2>Report</h2>
+<table border="1" cellpadding="4">
+  <thead>
+    <tr>
+      <th>Title</th><th>Author</th><th>Status</th><th>Kudos</th>
+      <th>Last Edited</th><th>Tags</th><th>Snapshot</th>
+    </tr>
+  </thead>
+  <tbody id="report-body"></tbody>
+</table>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const FILTER_IDS = ['author_id', 'tag_id', 'status', 'kudos_min',
+                      'kudos_max', 'date_from', 'date_to'];
+
+  // ---- build the drop-downs from the database ----
+  async function loadLookups() {
+    const authors = await (await fetch('/api/authors')).json();
+    authors.forEach(a => {
+      const o = document.createElement('option');
+      o.value = a.author_id;
+      o.textContent = a.name;
+      $('author_id').appendChild(o);
+    });
+
+    const tags = await (await fetch('/api/tags')).json();
+    tags.forEach(t => {
+      const o = document.createElement('option');
+      o.value = t.tag_id;
+      o.textContent = t.name;
+      $('tag_id').appendChild(o);
+    });
+  }
+
+  // ---- collect only the filters the user filled in ----
+  function buildQuery() {
+    const params = new URLSearchParams();
+    FILTER_IDS.forEach(id => {
+      const v = $(id).value;
+      if (v !== '') params.set(id, v);
+    });
+    return params.toString();
+  }
+
+  // ---- run the report ----
+  async function runReport() {
+    $('error').textContent = '';
+    const qs = buildQuery();
+    const [worksRes, statsRes] = await Promise.all([
+      fetch('/api/works?' + qs),
+      fetch('/api/works/stats?' + qs),
+    ]);
+
+    if (!worksRes.ok || !statsRes.ok) {
+      const err = await (worksRes.ok ? statsRes : worksRes).json();
+      $('error').textContent = err.error || 'Something went wrong.';
+      return;
+    }
+
+    const works = await worksRes.json();
+    const stats = await statsRes.json();
+
+    // statistics
+    $('stat-total').textContent = stats.total;
+    $('stat-avg').textContent = stats.avg_kudos ?? 'n/a';
+    const parts = Object.entries(stats.by_status).map(([s, c]) => s + ': ' + c);
+    $('stat-status').textContent = parts.length ? parts.join(', ') : 'none';
+
+    // report table
+    const body = $('report-body');
+    body.innerHTML = '';
+    if (works.length === 0) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 7;
+      td.textContent = 'No works match these filters.';
+      tr.appendChild(td);
+      body.appendChild(tr);
+      return;
+    }
+
+    works.forEach(w => {
+      const tr = document.createElement('tr');
+      [w.title, w.author_name, w.status, w.kudos ?? '',
+       w.edit_date ?? '', w.tags.join(', ')].forEach(v => {
+        const td = document.createElement('td');
+        td.textContent = v;
+        tr.appendChild(td);
+      });
+
+      const linkTd = document.createElement('td');
+      if (w.wayback_url && /^https?:\/\//i.test(w.wayback_url)) {
+        const a = document.createElement('a');
+        a.href = w.wayback_url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = 'View';
+        linkTd.appendChild(a);
+      }
+      tr.appendChild(linkTd);
+      body.appendChild(tr);
+    });
+  }
+
+  $('filter-form').onsubmit = e => { e.preventDefault(); runReport(); };
+
+  $('reset').onclick = () => {
+    $('filter-form').reset();
+    runReport();
+  };
+
+  loadLookups().then(runReport);
+</script>
+
+</body>
+</html>
