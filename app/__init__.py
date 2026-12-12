@@ -49,8 +49,8 @@ def _seed_data():
         w = Work(
             title="there's blood on your lies", author=a1, status="In Progress", kudos=8193,
             edit_date=date(2025, 2, 6), ao3_work_id=37327144,
-            wayback_url="https://archiveofourown.org/works/37327144",
-        )
+            wayback_url="https://web.archive.org/web/20241213135901/https://archiveofourown.org/works/37327144/",
+            )
         w.tags = [fluff]
         db.session.add(w)
         db.session.commit()
