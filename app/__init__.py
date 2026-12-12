@@ -31,7 +31,7 @@ def _seed_data():
         db.session.add_all([
             Author(name="ExampleAuthorOne"),
             Author(name="ExampleAuthorTwo"),
-            Author(name="ExampleAuthorThree"),
+            Author(name="HopeStoryteller"),
         ])
 
     if not Tag.query.first():
@@ -44,12 +44,12 @@ def _seed_data():
     db.session.commit()   # commit first so authors/tags have IDs
 
     if not Work.query.first():
-        a1 = Author.query.filter_by(name="ExampleAuthorOne").first()
+        a1 = Author.query.filter_by(name="HopeStoryteller").first()
         fluff = Tag.query.filter_by(name="Fluff").first()
         w = Work(
-            title="Example Work", author=a1, status="Complete", kudos=250,
-            edit_date=date(2023, 4, 15), ao3_work_id=30153540,
-            wayback_url="https://web.archive.org/web/2023/https://archiveofourown.org/works/30153540",
+            title="there's blood on your lies", author=a1, status="In Progress", kudos=8193,
+            edit_date=date(2025, 2, 6), ao3_work_id=37327144,
+            wayback_url="https://archiveofourown.org/works/37327144",
         )
         w.tags = [fluff]
         db.session.add(w)
